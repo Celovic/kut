@@ -1,0 +1,27 @@
+# Unity
+Game/[Ll]ibrary/
+Game/[Tt]emp/
+Game/[Oo]bj/
+Game/[Bb]uild/
+Game/[Bb]uilds/
+Game/[Ll]ogs/
+Game/[Uu]ser[Ss]ettings/
+Game/[Mm]emoryCaptures/
+Game/[Rr]ecordings/
+Game/*.csproj
+Game/*.sln
+Game/*.slnx
+Game/.vs/
+Game/.vscode/
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+*.apk
+*.aab
+*.log
+!BuildResults/unity-build-tail.log
+# Keystore
+Keystore/
+*.keystore
+*.jks
