@@ -94,16 +94,16 @@ GoW2'yi büyük bir AAA stüdyo ekibi yaptı: ~10 saatlik içerik, onlarca düş
 
 Belgeler bu klasörde (`kut/Docs`) yaşar ve her fazda güncellenir.
 
-## 7. Faz 0 — ilk görev listesi
+## 7. Faz 0 — görev listesi (durum: 2026-12-17)
 
-1. **Disk alanı aç:** En az 80–100 GB boş alan hedefi (sileceğimiz her şeyi önce sana soracağım).
-2. **Build bilgisayarını belirle:** Güçlü bilgisayar (Unity 6000.3.26f1 + Android modülleri + Git LFS kurulumu) ya da B planı olarak GitHub Actions.
-3. **Blender kur** (ücretsiz). Model işlerini Python scriptleriyle otomatikleştireceğim.
-4. `kut` Unity projesini oluştur (6000.3.26f1, URP, Android, IL2CPP ARM64, Vulkan + GLES yedek) ve GitHub'da özel `kut` deposunu aç.
-5. Kalite profilleri: Düşük (taban) / Orta / Yüksek / Ultra URP varlıkları.
-6. Cihaz kademe tespiti (GPU adı + RAM + ilk açılışta kısa benchmark).
-7. Performans HUD'u (FPS, kare süresi, ısı durumu, bellek).
-8. Graybox arena + yer tutucu kahraman + 10 yer tutucu düşman + basit parçalama denemesi (kafa/kol koparma maliyetini ölçmek için).
-9. Adaptive Performance + Android sağlayıcısı kurulumu.
-10. Build scripti + `build-sonuc.txt` (fart-rafter kalıbı) + Patch and Run ayarı.
-11. Redmi Note 13 Pro 4G'de (Helio G99) 30 dk ısı testi → bütçeleri güncelle.
+1. ✅ **Disk alanı:** VS 2022 kaldırıldı, kullanıcı ek temizlik yaptı (C: ~53 GB boş). Diğer kalemler kullanıcı kararında.
+2. ✅ **Build bilgisayarı:** Güçlü bilgisayar kullanılacak (boş disk 150 GB'tan az; başlangıç için 40–50 GB yeter). Kurulum: `Tools/KURULUM.md`.
+3. ⏸ **Blender:** İlk model işlerine geçince kurulacak.
+4. ✅ Unity projesi `Game/` (6000.3.26f1, URP mobil şablonu) + GitHub `Celovic/kut` (özel, LFS).
+5. ✅ Kalite profilleri: Düşük/Orta/Yüksek, çalışma anında URP kopyasına uygulanır (`TierProfile.cs`). Ultra sonra.
+6. ✅ Cihaz kademe tespiti: GPU adı + RAM (`DeviceTier.cs`). Kısa benchmark: ilk ölçümlerden sonra gerekirse.
+7. ✅ Performans HUD'u + CSV kaydı (`PerfMonitor.cs`; 3 parmak dokunuş aç/kapa; `persistentDataPath/perf/`).
+8. ✅ Yük testi sahnesi `StressTest.unity`: kademeye göre 8/12/20 düşman, sürekli kesme/koparma, kan + kan izi havuzu. (Yalnızca ölçüm içindir; görsel kalite göstergesi değildir.)
+9. ✅ ADPF ısı tahmini: Paket yerine doğrudan `PowerManager.getThermalHeadroom` + `getCurrentThermalStatus` (JNI, `AndroidThermal.cs`); çözünürlük ayarı tahmine göre erken düşer.
+10. ✅ Build scripti `Tools/BUILD.bat` → `BuildResults/build-sonuc.txt` GitHub'a döner; `TELEFONA_KUR.bat`. Patch and Run: sonra.
+11. ⏳ **Kullanıcıda:** Güçlü bilgisayarda kurulum + ilk APK → Helio G99'da 30 dk ısı testi → CSV'yi gönder → bütçeleri gerçek verilerle güncelle.

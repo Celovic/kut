@@ -20,6 +20,7 @@ namespace Kut.Core
 
         float _sampleTimer, _scaleTimer, _logTimer, _goodTime;
         int _thermal = -1;
+        float _headroom = -1f;                     // ADPF 10 sn tahmini
         float _battery = -1f;
         float _avgMs, _worstMs, _fps;
         int _stutters;                              // hedefin 2 katını aşan kareler (toplam)
@@ -41,7 +42,7 @@ namespace Kut.Core
                 string file = Path.Combine(dir, System.DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".csv");
                 _csv = new StreamWriter(file, false, Encoding.UTF8) { AutoFlush = true };
                 _csv.WriteLine($"# KUT perf | {SystemInfo.deviceModel} | {SystemInfo.graphicsDeviceName} | {SystemInfo.graphicsDeviceType} | RAM {SystemInfo.systemMemorySize}MB | tier {Tier}");
-                _csv.WriteLine("t_sec,fps,avg_ms,worst_ms,stutters,render_scale,thermal,battery_c,mem_mb");
+                _csv.WriteLine("t_sec,fps,avg_ms,worst_ms,stutters,render_scale,thermal,headroom,battery_c,mem_mb");
             }
             catch (System.Exception e) { Debug.LogWarning("[KUT] perf log açılamadı: " + e.Message); }
         }
@@ -64,7 +65,7 @@ namespace Kut.Core
             }
 
             _scaleTimer += Time.unscaledDeltaTime;
-            if (_scaleTimer >= 2f) { _scaleTimer = 0f; _thermal = AndroidThermal.ThermalStatus(); AdjustScale(targetMs); }
+            if (_scaleTimer >= 2f) { _scaleTimer = 0f; _thermal = AndroidThermal.ThermalStatus(); _headroom = AndroidThermal.Headroom(10); AdjustScale(targetMs); }
 
             _logTimer += Time.unscaledDeltaTime;
             if (_logTimer >= 5f) { _logTimer = 0f; _battery = AndroidThermal.BatteryTempC(); WriteLog(); }
@@ -83,16 +84,18 @@ namespace Kut.Core
         void AdjustScale(float targetMs)
         {
             float s = TierProfile.CurrentRenderScale;
-            bool hot = _thermal >= 2;               // orta ve üstü
+            // Isınma: durum "orta" ve üstü ya da 10 sn sonra kısma eşiğinin %85ine yaklaşılacağı tahmini (erken önlem)
+            bool hot = _thermal >= 2 || _headroom >= 0.85f;
+            bool cool = _thermal <= 1 && _headroom < 0.70f;  // -1 (bilinmiyor) de serin sayılır
             bool slow = _avgMs > targetMs * 1.10f;
 
             if (hot || slow)
             {
                 _goodTime = 0f;
-                float ns = Mathf.Max(Profile.MinRenderScale, s - (_thermal >= 3 ? 0.10f : 0.05f));
+                float ns = Mathf.Max(Profile.MinRenderScale, s - (_thermal >= 3 || _headroom >= 1f ? 0.10f : 0.05f));
                 if (ns < s) TierProfile.SetRenderScale(ns);
             }
-            else if (_avgMs < targetMs * 0.85f && _thermal <= 1)
+            else if (_avgMs < targetMs * 0.85f && cool)
             {
                 _goodTime += 2f;
                 if (_goodTime >= 10f && s < Profile.RenderScale)
@@ -121,6 +124,7 @@ namespace Kut.Core
             _sb.Append("ort ").Append(_avgMs.ToString("0.0")).Append(" ms  en kötü ").Append(_worstMs.ToString("0.0")).Append(" ms  takılma ").Append(_stutters).Append('\n');
             _sb.Append("çözünürlük x").Append(TierProfile.CurrentRenderScale.ToString("0.00"))
                .Append("  ısı ").Append(AndroidThermal.StatusName(_thermal))
+               .Append(" pay ").Append(_headroom < 0 ? "?" : _headroom.ToString("0.00"))
                .Append("  pil ").Append(_battery < 0 ? "?" : _battery.ToString("0.0") + "°C").Append('\n');
             _sb.Append(SystemInfo.graphicsDeviceName).Append(" | ").Append(SystemInfo.graphicsDeviceType);
             _hud = _sb.ToString();
@@ -131,8 +135,8 @@ namespace Kut.Core
             if (_csv == null) return;
             long mem = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / (1024 * 1024);
             var ci = System.Globalization.CultureInfo.InvariantCulture;
-            _csv.WriteLine(string.Format(ci, "{0:0},{1:0.0},{2:0.0},{3:0.0},{4},{5:0.00},{6},{7:0.0},{8}",
-                Time.realtimeSinceStartup, _fps, _avgMs, _worstMs, _stutters, TierProfile.CurrentRenderScale, _thermal, _battery, mem));
+            _csv.WriteLine(string.Format(ci, "{0:0},{1:0.0},{2:0.0},{3:0.0},{4},{5:0.00},{6},{7:0.00},{8:0.0},{9}",
+                Time.realtimeSinceStartup, _fps, _avgMs, _worstMs, _stutters, TierProfile.CurrentRenderScale, _thermal, _headroom, _battery, mem));
         }
 
         void OnGUI()

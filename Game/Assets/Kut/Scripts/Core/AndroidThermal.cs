@@ -25,6 +25,31 @@ namespace Kut.Core
 #endif
         }
 
+        /// <summary>
+        /// ADPF ısı payı tahmini (Android 11+): 0 serin, 1.0 = kısma eşiği. forecastSec saniye sonrası için.
+        /// Desteklenmiyorsa ya da cihaz NaN döndürürse -1. Google: en fazla saniyede bir çağır.
+        /// </summary>
+        public static float Headroom(int forecastSec = 10)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                if (s_Sdk < 0) s_Sdk = new AndroidJavaClass("android.os.Build$VERSION").GetStatic<int>("SDK_INT");
+                if (s_Sdk < 30) return -1f;
+                s_Power ??= Activity.Call<AndroidJavaObject>("getSystemService", "power");
+                float h = s_Power.Call<float>("getThermalHeadroom", forecastSec);
+                return float.IsNaN(h) ? -1f : h;
+            }
+            catch { return -1f; }
+#else
+            return -1f;
+#endif
+        }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        static int s_Sdk = -1;
+#endif
+
         /// <summary>Pil sıcaklığı °C; -1 bilinmiyor.</summary>
         public static float BatteryTempC()
         {
