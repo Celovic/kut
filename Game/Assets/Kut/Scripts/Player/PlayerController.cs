@@ -9,9 +9,9 @@ namespace Kut.Player
     /// kombolu saldırı, darbe alınca sendeleme, ölüm. Animasyonlar gelince Animator bu durumları izler.
     /// </summary>
     [RequireComponent(typeof(CharacterController), typeof(Health))]
-    public sealed class PlayerController : MonoBehaviour
+    public sealed class PlayerController : MonoBehaviour, IGuard
     {
-        public enum State { Locomotion, Attacking, Dodging, Stagger, Dead }
+        public enum State { Locomotion, Attacking, Dodging, Blocking, Stagger, Dead }
 
         [Header("Silah")]
         public WeaponData Weapon;
@@ -30,6 +30,13 @@ namespace Kut.Player
         public float DodgeTime = 0.35f;
         public float DodgeIFrames = 0.25f;      // ilk bu kadar sn dokunulmaz
         public float DodgeCooldown = 0.15f;
+
+        [Header("Blok / Savuşturma")]
+        [Tooltip("Bloğa basıldıktan sonraki bu süre içinde gelen vuruş savuşturulur.")]
+        public float ParryWindow = 0.18f;
+        [Tooltip("Ön tarafı koruma açısı (derece, toplam).")]
+        public float BlockArc = 150f;
+        public float BlockTurnSpeed = 240f;
 
         [Header("Sendeleme")]
         public float StaggerTime = 0.4f;
@@ -63,6 +70,8 @@ namespace Kut.Player
             _combo.AttackFinished += () => { if (Current == State.Attacking) Enter(State.Locomotion); };
             _health.Staggered += OnStaggered;
             _health.Died += _ => { _combo.Cancel(); Enter(State.Dead); };
+            _health.Guard = this;
+            _health.Guarded += OnGuarded;
         }
 
         void Start() { _cam = Camera.main != null ? Camera.main.transform : null; }
@@ -89,6 +98,7 @@ namespace Kut.Player
 
             // Girişler
             if (_input.Dodge.WasPressedThisFrame() && CanDodge()) StartDodge(wish);
+            if (_input.Block.IsPressed() && CanBlock()) { _combo.Cancel(); Enter(State.Blocking); }
             if (_input.Light.WasPressedThisFrame()) _combo.Press(AttackInput.Light);
             if (_input.Heavy.WasPressedThisFrame()) _combo.Press(AttackInput.Heavy);
             if (_input.Jump.WasPressedThisFrame() && Current == State.Locomotion && _cc.isGrounded)
@@ -102,6 +112,10 @@ namespace Kut.Player
                 case State.Attacking:  Attack(wish, dt); break;
                 case State.Dodging:    Dodge(dt); break;
                 case State.Stagger:    if (_stateTime >= StaggerTime) Enter(State.Locomotion); break;
+                case State.Blocking:
+                    if (!_input.Block.IsPressed()) Enter(State.Locomotion);
+                    else if (wish.sqrMagnitude > 0.01f) Face(wish, BlockTurnSpeed, dt);
+                    break;
             }
             ApplyGravity(dt);
         }
@@ -179,6 +193,28 @@ namespace Kut.Player
             _cc.Move(info.Direction * Mathf.Min(info.Knockback, 2f) * 0.25f);
         }
 
+
+        // ---------- Blok / Savuşturma ----------
+        bool CanBlock() =>
+            Current == State.Locomotion || (Current == State.Attacking && _combo.CanDodgeCancel);
+
+        /// <summary>Health her vuruşta sorar: önden gelen vuruş blokta mı, savuşturma penceresinde mi?</summary>
+        public GuardResult Check(in DamageInfo info)
+        {
+            if (Current != State.Blocking) return GuardResult.None;
+            Vector3 toAttacker = -info.Direction; toAttacker.y = 0f;
+            if (Vector3.Angle(transform.forward, toAttacker) > BlockArc * 0.5f) return GuardResult.None;   // arkadan
+            return _stateTime <= ParryWindow ? GuardResult.Parried : GuardResult.Blocked;
+        }
+
+        public event System.Action<GuardResult> GuardedHit;
+
+        void OnGuarded(DamageInfo info, GuardResult r)
+        {
+            if (r == GuardResult.Parried) Hitstop.Request(0.12f);
+            else _cc.Move(info.Direction * Mathf.Min(info.Knockback, 2f) * 0.15f);
+            GuardedHit?.Invoke(r);
+        }
         // ---------- Yardımcılar ----------
         void ApplyGravity(float dt)
         {

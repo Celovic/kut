@@ -97,6 +97,9 @@ namespace Kut.EditorTools
             var gore = systems.AddComponent<GoreSystem>(); gore.BloodParticle = blood; gore.BloodDecal = decal;
             var loop = systems.AddComponent<CombatTestLoop>(); loop.Player = pc;
             systems.AddComponent<TouchControls>();
+            var orbs = systems.AddComponent<Kut.Progression.KutOrbs>();
+            orbs.OrbMaterial = KutSceneSetup.Mat("KutKuresi", unlit, new Color(1f, 0.78f, 0.25f), 0f);
+            var hud = new GameObject("Gosterge").AddComponent<CombatHud>(); hud.Player = ph;
 
             // Düşmanlar
             for (int i = 0; i < 6; i++)

@@ -58,3 +58,27 @@ namespace Kut.Tests
         }
     }
 }
+
+namespace Kut.Tests
+{
+    public class KutRewardTests
+    {
+        [UnitySetUp]
+        public IEnumerator Load()
+        {
+            yield return SceneManager.LoadSceneAsync("CombatTest");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Kill_DropsKut_CollectedByPlayer()
+        {
+            Kut.Progression.KutWallet.Set(0, 0);
+            var e = Object.FindFirstObjectByType<EnemyBrain>();
+            e.Health.TakeDamage(new DamageInfo { Amount = 9999, Direction = Vector3.forward, SourceTeam = Team.Player });
+            float t = 0f;
+            while (t < 5f && Kut.Progression.KutWallet.Kut < e.Data.KutReward) { t += Time.deltaTime; yield return null; }
+            Assert.GreaterOrEqual(Kut.Progression.KutWallet.Kut, e.Data.KutReward, "Küreler oyuncuya uçup toplanmalı");
+        }
+    }
+}

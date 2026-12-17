@@ -27,3 +27,20 @@ namespace Kut.Combat
         bool TakeDamage(in DamageInfo info);
     }
 }
+
+namespace Kut.Combat
+{
+    public enum GuardResult { None, Blocked, Parried }
+
+    /// <summary>Vuruşu karşılayan savunma (oyuncunun bloğu / savuşturması).</summary>
+    public interface IGuard
+    {
+        GuardResult Check(in DamageInfo info);
+    }
+
+    /// <summary>Savuşturulunca sendeletilebilen saldırgan.</summary>
+    public interface IStaggerable
+    {
+        void ForceStagger(float duration);
+    }
+}

@@ -9,7 +9,7 @@ namespace Kut.AI
     /// Darbe sarsÄ±lmayÄ± kÄ±rarsa Sendele; can bitince Ã–l. NavMeshAgent varsa yol bulur, yoksa dÃ¼z yÃ¼rÃ¼r.
     /// </summary>
     [RequireComponent(typeof(Health))]
-    public sealed class EnemyBrain : MonoBehaviour
+    public sealed class EnemyBrain : MonoBehaviour, IStaggerable
     {
         public enum State { Idle, Chase, Circle, Telegraph, Attack, Recover, Stagger, Dead }
 
@@ -97,7 +97,7 @@ namespace Kut.AI
                     break;
 
                 case State.Stagger:
-                    if (_stateTime >= Data.StaggerTime) Enter(State.Chase);
+                    if (_stateTime >= _staggerFor) Enter(State.Chase);
                     break;
             }
         }
@@ -131,6 +131,17 @@ namespace Kut.AI
             Enter(State.Recover);
         }
 
+        float _staggerFor;
+
+        /// <summary>Savuşturma: saldırıyı kes ve uzun sendele (oyuncuya karşı saldırı fırsatı).</summary>
+        public void ForceStagger(float duration)
+        {
+            if (Current == State.Dead) return;
+            ReleaseTicket();
+            Enter(State.Stagger);
+            _staggerFor = duration;
+        }
+
         void OnStaggered(DamageInfo info)
         {
             if (Current == State.Dead) return;
@@ -138,6 +149,7 @@ namespace Kut.AI
             if (armored) return;
             ReleaseTicket();
             Enter(State.Stagger);
+            _staggerFor = Data.StaggerTime;
             Step(info.Direction * info.Knockback * 0.3f);
         }
 

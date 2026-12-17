@@ -62,6 +62,7 @@ namespace Kut.UI
             Button("Agir",  "<Gamepad>/buttonNorth", new Vector2(-230, 330), 170, new Color(0.9f, 0.3f, 0.2f, 0.35f));
             Button("Kacis", "<Gamepad>/buttonEast",  new Vector2(-180, 120), 140, new Color(0.4f, 0.7f, 1f, 0.35f));
             Button("Zipla", "<Gamepad>/buttonSouth", new Vector2(-560, 90),  120, new Color(1, 1, 1, 0.25f));
+            Button("Blok",  "<Gamepad>/leftShoulder", new Vector2(-120, 300), 120, new Color(0.7f, 0.7f, 0.5f, 0.3f));
         }
 
         RectTransform Circle(string name, Vector2 anchor, Vector2 pos, Vector2 size, Color c, RectTransform parent = null)
@@ -87,7 +88,7 @@ namespace Kut.UI
             txt.rectTransform.SetParent(rt, false);
             txt.rectTransform.anchorMin = Vector2.zero; txt.rectTransform.anchorMax = Vector2.one;
             txt.rectTransform.offsetMin = txt.rectTransform.offsetMax = Vector2.zero;
-            txt.text = label switch { "Agir" => "AĞIR", "Kacis" => "KAÇ", "Zipla" => "ZIPLA", _ => "HAFİF" };
+            txt.text = label switch { "Agir" => "AĞIR", "Kacis" => "KAÇ", "Zipla" => "ZIPLA", "Blok" => "BLOK", _ => "HAFİF" };
             txt.alignment = TextAnchor.MiddleCenter;
             txt.fontSize = (int)(size * 0.22f);
             txt.color = new Color(1, 1, 1, 0.8f);
