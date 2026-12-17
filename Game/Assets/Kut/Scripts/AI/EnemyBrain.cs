@@ -1,0 +1,189 @@
+using Kut.Combat;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace Kut.AI
+{
+    /// <summary>
+    /// Düşman davranışı: Boşta → Kovala → (bilet yoksa) Çevrele → Uyarı → Saldırı → Toparlan.
+    /// Darbe sarsılmayı kırarsa Sendele; can bitince Öl. NavMeshAgent varsa yol bulur, yoksa düz yürür.
+    /// </summary>
+    [RequireComponent(typeof(Health))]
+    public sealed class EnemyBrain : MonoBehaviour
+    {
+        public enum State { Idle, Chase, Circle, Telegraph, Attack, Recover, Stagger, Dead }
+
+        public EnemyData Data;
+        public LayerMask HitMask = ~0;
+
+        public State Current { get; private set; }
+        public Health Health => _health;
+        /// <summary>Uyarı anında görsel (göz parlaması vb.) için.</summary>
+        public event System.Action<EnemyBrain> Telegraphing;
+
+        Health _health;
+        NavMeshAgent _agent;
+        Hitbox _hitbox;
+        EnemyDirector _dir;
+        AttackData _attack;
+        float _stateTime, _nextAttackAt;
+        bool _hitSwingStarted;
+
+        void Awake()
+        {
+            _health = GetComponent<Health>();
+            _agent = GetComponent<NavMeshAgent>();
+            if (_agent != null) _agent.updateRotation = false;   // dönüşü biz yönetiriz (hedefe bakma)
+            _hitbox = new Hitbox(HitMask);
+            if (Data != null)
+            {
+                _health.Max = Data.MaxHealth; _health.MaxPoise = Data.MaxPoise; _health.ResetFull();
+                if (_agent != null) _agent.speed = Data.MoveSpeed;
+            }
+            _health.Staggered += OnStaggered;
+            _health.Died += OnDied;
+        }
+
+        void OnEnable()
+        {
+            _dir = EnemyDirector.Instance;
+            _dir?.Register(this);
+        }
+
+        void OnDisable() => _dir?.Unregister(this);
+
+        void Update()
+        {
+            if (Current == State.Dead || Data == null || _dir == null || _dir.Player == null) return;
+            float dt = Time.deltaTime, now = Time.time;
+            _stateTime += dt;
+            Vector3 toPlayer = _dir.Player.position - transform.position; toPlayer.y = 0f;
+            float dist = toPlayer.magnitude;
+
+            switch (Current)
+            {
+                case State.Idle:
+                    if (dist <= Data.AggroRange) Enter(State.Chase);
+                    break;
+
+                case State.Chase:
+                case State.Circle:
+                    if (dist <= Data.AttackRange * 1.5f && now >= _nextAttackAt &&
+                        _dir.Tickets.TryAcquire(this, Data.TicketCost, now, Data.AttackCooldown))
+                    {
+                        if (dist <= Data.AttackRange) { BeginTelegraph(); break; }
+                        MoveTo(_dir.Player.position, Data.MoveSpeed);       // bilet var: yaklaş
+                        break;
+                    }
+                    if (_dir.Tickets.Holds(this)) { MoveTo(_dir.Player.position, Data.MoveSpeed); break; }
+                    // Bilet yok: oyuncunun etrafında kendi yerine git
+                    if (dist > Data.CircleRadius * 1.6f) { Current = State.Chase; MoveTo(_dir.Player.position, Data.MoveSpeed); }
+                    else { Current = State.Circle; MoveTo(_dir.CircleSlot(this, Data.CircleRadius), Data.CircleSpeed); }
+                    Face(toPlayer, 360f, dt);
+                    break;
+
+                case State.Telegraph:
+                    Stop();
+                    Face(toPlayer, 540f, dt);                      // uyarı sırasında hedef al
+                    if (_stateTime >= Data.Telegraph) { Enter(State.Attack); _hitSwingStarted = false; }
+                    break;
+
+                case State.Attack:
+                    RunAttack(dt);
+                    break;
+
+                case State.Recover:
+                    if (_stateTime >= _attack.Recovery) Enter(State.Chase);
+                    break;
+
+                case State.Stagger:
+                    if (_stateTime >= Data.StaggerTime) Enter(State.Chase);
+                    break;
+            }
+        }
+
+        void BeginTelegraph()
+        {
+            Stop();
+            _attack = Data.Attacks != null && Data.Attacks.Length > 0
+                ? Data.Attacks[Random.Range(0, Data.Attacks.Length)] : null;
+            if (_attack == null) { ReleaseTicket(); return; }
+            Enter(State.Telegraph);
+            Telegraphing?.Invoke(this);
+        }
+
+        void RunAttack(float dt)
+        {
+            var a = _attack;
+            if (_stateTime < a.Startup)
+            {
+                if (a.Startup > 0f) Step(transform.forward * a.Lunge * dt / a.Startup);
+                return;
+            }
+            if (_stateTime < a.ActiveEnd)
+            {
+                if (!_hitSwingStarted) { _hitbox.BeginSwing(); _hitSwingStarted = true; }
+                if (_hitbox.Sweep(transform, a, 1f, Team.Enemy) > 0) Hitstop.Request(a.Hitstop * 0.5f);
+                return;
+            }
+            ReleaseTicket();
+            _nextAttackAt = Time.time + Data.AttackCooldown;
+            Enter(State.Recover);
+        }
+
+        void OnStaggered(DamageInfo info)
+        {
+            if (Current == State.Dead) return;
+            bool armored = Data != null && Data.SuperArmorWhileAttacking && Current == State.Attack;
+            if (armored) return;
+            ReleaseTicket();
+            Enter(State.Stagger);
+            Step(info.Direction * info.Knockback * 0.3f);
+        }
+
+        void OnDied(DamageInfo info)
+        {
+            Stop();
+            Enter(State.Dead);
+            if (_agent != null) _agent.enabled = false;
+            _dir?.ReportKill(this, info);
+        }
+
+        void ReleaseTicket() => _dir?.Tickets.Release(this, Time.time);
+
+        void Enter(State s) { Current = s; _stateTime = 0f; }
+
+        // ---------- Hareket ----------
+        void MoveTo(Vector3 target, float speed)
+        {
+            if (_agent != null && _agent.isOnNavMesh)
+            {
+                _agent.speed = speed;
+                _agent.isStopped = false;
+                _agent.SetDestination(target);
+            }
+            else
+            {
+                Vector3 d = target - transform.position; d.y = 0f;
+                if (d.sqrMagnitude > 0.04f) Step(d.normalized * speed * Time.deltaTime);
+            }
+        }
+
+        void Stop()
+        {
+            if (_agent != null && _agent.isOnNavMesh) _agent.isStopped = true;
+        }
+
+        void Step(Vector3 delta)
+        {
+            if (_agent != null && _agent.isOnNavMesh) _agent.Move(delta);
+            else transform.position += delta;
+        }
+
+        void Face(Vector3 dir, float degPerSec, float dt)
+        {
+            if (dir.sqrMagnitude < 1e-4f) return;
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), degPerSec * dt);
+        }
+    }
+}
