@@ -25,12 +25,17 @@ Bu liste **güçlü (build) bilgisayar** içindir. Bir kere yapılır.
 4. Kurulum yolunu **değiştirme** (C:\Program Files\Unity\Hub\Editor\6000.3.26f1). Build betiği bu yolu kullanır.
 
 ## 3. Projeyi indir (bir kere)
-GitHub deposu açıldıktan sonra:
+Depo **özel (private)** kalır; herkese açmaya gerek yok. Git for Windows ile gelen
+"Git Credential Manager" ilk `git clone`'da tarayıcıda GitHub giriş sayfası açar:
 ```
 cd C:\
 git clone https://github.com/Celovic/kut.git
 ```
-GitHub giriş penceresi açılırsa hesabınla giriş yap.
+1. Açılan pencerede **"Sign in with your browser"** seç.
+2. Tarayıcıda Celovic hesabıyla giriş yap → **Authorize** (Git Credential Manager).
+3. Giriş bir kere yapılır; sonraki `git pull` / `git push` şifresiz çalışır.
+
+Pencere açılmazsa: `git config --global credential.helper manager` çalıştırıp tekrar dene.
 
 ## 4. Her build'de
 1. `C:\kut\Tools\BUILD.bat` dosyasına **çift tıkla**.
