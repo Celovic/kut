@@ -1,5 +1,5 @@
 Bu bilgisayarı KUT oyun projesinin Android build bilgisayarı olarak hazırla.
-Proje GitHub'da ÖZEL (private) depo: https://github.com/Celovic/kut  (herkese açık yapma).
+Proje GitHub deposu: https://github.com/Celovic/kut
 Kurulum talimatları bu mesajın ekindeki KURULUM.md dosyasında; adım adım uygula.
 
 Sıra:
@@ -10,6 +10,7 @@ Sıra:
     ve ardından install-modules ile android, android-sdk-ndk-tools, android-open-jdk modülleri.)
 3. C:\ içine klonla:  git clone https://github.com/Celovic/kut.git
    GitHub giriş penceresi açılınca beni bekle (tarayıcıdan ben giriş yapacağım).
+   Depo herkese açık olsa bile build sonucunu GitHub a göndermek (push) için bu giriş gerekir.
 4. C:\kut\Tools\BUILD.bat çalıştır (ilk build uzun sürer, arka planda bekle; Unity projesini bu sırada açma).
 5. Bitince C:\kut\BuildResults\build-sonuc.txt içeriğini bana özetle; APK yolu ve boyutunu söyle.
    Betik sonucu GitHub'a otomatik gönderir; push başarısız olursa bana söyle.
