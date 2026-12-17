@@ -11,7 +11,7 @@ namespace Kut.AI
     [RequireComponent(typeof(Health))]
     public sealed class EnemyBrain : MonoBehaviour, IStaggerable
     {
-        public enum State { Idle, Chase, Circle, Telegraph, Attack, Recover, Stagger, Dead }
+        public enum State { Idle, Chase, Circle, Telegraph, Attack, Recover, Stagger, Grabbed, Dead }
 
         public EnemyData Data;
         public LayerMask HitMask = ~0;
@@ -55,6 +55,7 @@ namespace Kut.AI
         void Update()
         {
             if (Current == State.Dead || Data == null || _dir == null || _dir.Player == null) return;
+            EnsureOnNavMesh();
             float dt = Time.deltaTime, now = Time.time;
             _stateTime += dt;
             Vector3 toPlayer = _dir.Player.position - transform.position; toPlayer.y = 0f;
@@ -175,6 +176,29 @@ namespace Kut.AI
 
         void Enter(State s) { Current = s; _stateTime = 0f; }
 
+
+        // ---------- Yakalama / Bitirici ----------
+        /// <summary>Bitirici için yakalanabilir mi: canı eşiğin altında ya da sendeliyor.</summary>
+        public bool CanBeFinished =>
+            Current != State.Dead && Current != State.Grabbed && Data != null && Data.Finisher != null &&
+            (Current == State.Stagger || _health.Current <= _health.Max * Data.Finisher.HealthThreshold);
+
+        public void BeginGrabbed()
+        {
+            ReleaseTicket();
+            Stop();
+            if (_agent != null) _agent.enabled = false;
+            Enter(State.Grabbed);
+        }
+
+        /// <summary>QTE başarısız: düşman kurtulur ve kısa sendeler.</summary>
+        public void ReleaseFromGrab()
+        {
+            if (Current != State.Grabbed) return;
+            if (_agent != null) { _agent.enabled = true; _agent.Warp(transform.position); }
+            Enter(State.Stagger);
+            _staggerFor = 0.5f;
+        }
         // ---------- Hareket ----------
         void MoveTo(Vector3 target, float speed)
         {
@@ -189,6 +213,19 @@ namespace Kut.AI
                 Vector3 d = target - transform.position; d.y = 0f;
                 if (d.sqrMagnitude > 0.04f) Step(d.normalized * speed * Time.deltaTime);
             }
+        }
+
+        float _navRetryAt;
+
+        /// <summary>
+        /// Ajan NavMesh yüklenmeden önce oluştuysa (sahne açılış sırası) yüzeye yerleştir.
+        /// Bulunamazsa düz yürümeye devam eder; yarım saniyede bir yeniden dener.
+        /// </summary>
+        void EnsureOnNavMesh()
+        {
+            if (_agent == null || !_agent.enabled || _agent.isOnNavMesh || Time.time < _navRetryAt) return;
+            _navRetryAt = Time.time + 0.5f;
+            if (NavMesh.SamplePosition(transform.position, out var hit, 3f, NavMesh.AllAreas)) _agent.Warp(hit.position);
         }
 
         void Stop()

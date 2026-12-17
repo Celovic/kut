@@ -36,5 +36,9 @@ namespace Kut.AI
         public float StaggerTime = 0.6f;
         [Tooltip("Sendelemeye dirençli mi (zırhlı / boss).")]
         public bool SuperArmorWhileAttacking;
+
+        [Header("Bitirici")]
+        [Tooltip("Boşsa bu düşman yakalanamaz (ör. boss ayrı sahneyle biter).")]
+        public FinisherData Finisher;
     }
 }

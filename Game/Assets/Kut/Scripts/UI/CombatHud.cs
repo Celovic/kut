@@ -9,9 +9,11 @@ namespace Kut.UI
     public sealed class CombatHud : MonoBehaviour
     {
         public Health Player;
+        public Kut.Player.PlayerController Controller;
 
         Image _fill, _trail;
-        Text _kut;
+        Text _kut, _prompt;
+        Image _promptBar;
         float _trailValue = 1f;
         int _shownKut = -1;
 
@@ -34,6 +36,21 @@ namespace Kut.UI
             _kut.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             _kut.fontSize = 40; _kut.color = new Color(1f, 0.82f, 0.35f);
             _kut.raycastTarget = false;
+            // Orta: bitirici tuş istemi + süre çubuğu, ya da yakalama ipucu
+            _prompt = new GameObject("Istem", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+            var prt = _prompt.rectTransform; prt.SetParent(transform, false);
+            prt.anchorMin = prt.anchorMax = prt.pivot = new Vector2(0.5f, 0.62f);
+            prt.sizeDelta = new Vector2(900, 160);
+            _prompt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _prompt.fontSize = 96; _prompt.fontStyle = FontStyle.Bold; _prompt.alignment = TextAnchor.MiddleCenter;
+            _prompt.color = Color.white; _prompt.raycastTarget = false;
+            var shadow = _prompt.gameObject.AddComponent<Outline>(); shadow.effectColor = new Color(0, 0, 0, 0.8f); shadow.effectDistance = new Vector2(3, -3);
+            var barFrame = Rect("IstemCubugu", transform, Vector2.zero, new Vector2(500, 18), new Color(0, 0, 0, 0.5f));
+            barFrame.anchorMin = barFrame.anchorMax = barFrame.pivot = new Vector2(0.5f, 0.54f);
+            barFrame.anchoredPosition = Vector2.zero;
+            _promptBar = Bar("IstemSure", barFrame, new Color(1f, 0.8f, 0.3f));
+            _promptBar.transform.parent.gameObject.SetActive(false);
+            _prompt.text = "";
         }
 
         static RectTransform Rect(string n, Transform parent, Vector2 pos, Vector2 size, Color c)
@@ -71,6 +88,32 @@ namespace Kut.UI
                 _shownKut = KutWallet.Kut;
                 _kut.text = "KUT  " + _shownKut;          // değişince bir kez ayırır
             }
+            UpdatePrompt();
+        }
+
+        string _shownPrompt;
+
+        void UpdatePrompt()
+        {
+            if (_prompt == null || Controller == null) return;
+            string text = "";
+            bool bar = false;
+            var f = Controller.Finisher;
+            if (Controller.Current == Kut.Player.PlayerController.State.Finishing && f.IsRunning)
+            {
+                if (!f.InGap)
+                {
+                    text = f.Expected switch
+                    {
+                        QteButton.Light => "HAFİF!", QteButton.Heavy => "AĞIR!", QteButton.Dodge => "KAÇ!", _ => "ZIPLA!"
+                    };
+                    bar = true;
+                    _promptBar.rectTransform.localScale = new Vector3(Mathf.Clamp01(f.TimeLeft01), 1, 1);
+                }
+            }
+            else if (Controller.GrabCandidate != null) text = "YAKALA";
+            if (!ReferenceEquals(text, _shownPrompt)) { _prompt.text = text; _shownPrompt = text; }
+            _promptBar.transform.parent.gameObject.SetActive(bar);
         }
     }
 }

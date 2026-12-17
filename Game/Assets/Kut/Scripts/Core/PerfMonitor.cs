@@ -23,6 +23,9 @@ namespace Kut.Core
         float _headroom = -1f;                     // ADPF 10 sn tahmini
         float _battery = -1f;
         float _avgMs, _worstMs, _fps;
+        float _cpuMs = -1f, _gpuMs = -1f;          // FrameTimingManager: gerçek iş süresi (kilitli FPS'te boş kapasiteyi gösterir)
+        readonly FrameTiming[] _ft = new FrameTiming[1];
+        const float GraceSec = 6f;                 // açılış yüklemesini yavaşlama sanma
         int _stutters;                              // hedefin 2 katını aşan kareler (toplam)
         bool _show;
         bool _prevThreeTouch;
@@ -42,7 +45,7 @@ namespace Kut.Core
                 string file = Path.Combine(dir, System.DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".csv");
                 _csv = new StreamWriter(file, false, Encoding.UTF8) { AutoFlush = true };
                 _csv.WriteLine($"# KUT perf | {SystemInfo.deviceModel} | {SystemInfo.graphicsDeviceName} | {SystemInfo.graphicsDeviceType} | RAM {SystemInfo.systemMemorySize}MB | tier {Tier}");
-                _csv.WriteLine("t_sec,fps,avg_ms,worst_ms,stutters,render_scale,thermal,headroom,battery_c,mem_mb");
+                _csv.WriteLine("t_sec,fps,avg_ms,worst_ms,cpu_ms,gpu_ms,stutters,render_scale,thermal,headroom,battery_c,mem_mb");
             }
             catch (System.Exception e) { Debug.LogWarning("[KUT] perf log açılamadı: " + e.Message); }
         }
@@ -55,6 +58,7 @@ namespace Kut.Core
             if (dt > targetMs * 2f && Time.frameCount > 60) _stutters++;
 
             HandleToggle();
+            SampleFrameTiming();
 
             _sampleTimer += Time.unscaledDeltaTime;
             if (_sampleTimer >= 0.5f)
@@ -71,6 +75,19 @@ namespace Kut.Core
             if (_logTimer >= 5f) { _logTimer = 0f; _battery = AndroidThermal.BatteryTempC(); WriteLog(); }
         }
 
+        void SampleFrameTiming()
+        {
+            FrameTimingManager.CaptureFrameTimings();
+            if (FrameTimingManager.GetLatestTimings(1, _ft) == 0) return;
+            float cpu = (float)_ft[0].cpuMainThreadFrameTime, gpu = (float)_ft[0].gpuFrameTime;
+            // Yumuşatılmış (üstel ortalama)
+            if (cpu > 0f) _cpuMs = _cpuMs < 0f ? cpu : Mathf.Lerp(_cpuMs, cpu, 0.05f);
+            if (gpu > 0f) _gpuMs = _gpuMs < 0f ? gpu : Mathf.Lerp(_gpuMs, gpu, 0.05f);
+        }
+
+        /// <summary>Kare başına gerçek iş (CPU ana iş parçacığı ile GPU'nun büyüğü); ölçülemiyorsa -1.</summary>
+        float WorkMs => Mathf.Max(_cpuMs, _gpuMs);
+
         void ComputeStats()
         {
             float sum = 0f, worst = 0f;
@@ -83,6 +100,7 @@ namespace Kut.Core
         /// <summary>Isınma veya yavaşlamada çözünürlüğü düşür; 10 sn rahatsa yavaşça geri yükselt.</summary>
         void AdjustScale(float targetMs)
         {
+            if (Time.realtimeSinceStartup < GraceSec) return;
             float s = TierProfile.CurrentRenderScale;
             // Isınma: durum "orta" ve üstü ya da 10 sn sonra kısma eşiğinin %85ine yaklaşılacağı tahmini (erken önlem)
             bool hot = _thermal >= 2 || _headroom >= 0.85f;
@@ -95,7 +113,9 @@ namespace Kut.Core
                 float ns = Mathf.Max(Profile.MinRenderScale, s - (_thermal >= 3 || _headroom >= 1f ? 0.10f : 0.05f));
                 if (ns < s) TierProfile.SetRenderScale(ns);
             }
-            else if (_avgMs < targetMs * 0.85f && cool)
+            // Boş kapasite: FPS kilitliyken kare süresi hep hedefe eşittir; gerçek işe bak.
+            // Ölçüm yoksa (-1) eski kurala düş: kare süresi hedefin altında.
+            else if (cool && (WorkMs > 0f ? WorkMs < targetMs * 0.70f : _avgMs < targetMs * 0.85f))
             {
                 _goodTime += 2f;
                 if (_goodTime >= 10f && s < Profile.RenderScale)
@@ -126,6 +146,7 @@ namespace Kut.Core
                .Append("  ısı ").Append(AndroidThermal.StatusName(_thermal))
                .Append(" pay ").Append(_headroom < 0 ? "?" : _headroom.ToString("0.00"))
                .Append("  pil ").Append(_battery < 0 ? "?" : _battery.ToString("0.0") + "°C").Append('\n');
+            _sb.Append("iş CPU ").Append(_cpuMs < 0 ? "?" : _cpuMs.ToString("0.0")).Append(" / GPU ").Append(_gpuMs < 0 ? "?" : _gpuMs.ToString("0.0")).Append(" ms\n");
             _sb.Append(SystemInfo.graphicsDeviceName).Append(" | ").Append(SystemInfo.graphicsDeviceType);
             _hud = _sb.ToString();
         }
@@ -135,8 +156,8 @@ namespace Kut.Core
             if (_csv == null) return;
             long mem = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / (1024 * 1024);
             var ci = System.Globalization.CultureInfo.InvariantCulture;
-            _csv.WriteLine(string.Format(ci, "{0:0},{1:0.0},{2:0.0},{3:0.0},{4},{5:0.00},{6},{7:0.00},{8:0.0},{9}",
-                Time.realtimeSinceStartup, _fps, _avgMs, _worstMs, _stutters, TierProfile.CurrentRenderScale, _thermal, _headroom, _battery, mem));
+            _csv.WriteLine(string.Format(ci, "{0:0},{1:0.0},{2:0.0},{3:0.0},{4:0.0},{5:0.0},{6},{7:0.00},{8},{9:0.00},{10:0.0},{11}",
+                Time.realtimeSinceStartup, _fps, _avgMs, _worstMs, _cpuMs, _gpuMs, _stutters, TierProfile.CurrentRenderScale, _thermal, _headroom, _battery, mem));
         }
 
         void OnGUI()
@@ -149,7 +170,9 @@ namespace Kut.Core
                 _style.normal.background = Texture2D.blackTexture;
             }
             GUI.color = new Color(1, 1, 1, 0.85f);
-            GUI.Label(new Rect(10, 10, Screen.width * 0.6f, _style.fontSize * 5.5f), _hud, _style);
+            // Sağ üst köşe: can çubuğu ve Kut sayısıyla çakışmasın
+            float w = Screen.width * 0.42f, h = _style.fontSize * 7f;
+            GUI.Label(new Rect(Screen.width - w - 10, 10, w, h), _hud, _style);
         }
 
         void OnDestroy() { _csv?.Dispose(); _csv = null; }

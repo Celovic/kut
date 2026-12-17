@@ -99,7 +99,7 @@ namespace Kut.EditorTools
             systems.AddComponent<TouchControls>();
             var orbs = systems.AddComponent<Kut.Progression.KutOrbs>();
             orbs.OrbMaterial = KutSceneSetup.Mat("KutKuresi", unlit, new Color(1f, 0.78f, 0.25f), 0f);
-            var hud = new GameObject("Gosterge").AddComponent<CombatHud>(); hud.Player = ph;
+            var hud = new GameObject("Gosterge").AddComponent<CombatHud>(); hud.Player = ph; hud.Controller = pc;
 
             // Düşmanlar
             for (int i = 0; i < 6; i++)
@@ -182,6 +182,12 @@ namespace Kut.EditorTools
             var d = Load<EnemyData>(DataDir + "/Kormos.asset");
             d.DisplayName = "Körmös"; d.Attacks = new[] { atk };
             d.MaxHealth = 45; d.MaxPoise = 15; d.MoveSpeed = 3.4f; d.AttackRange = 1.8f; d.Telegraph = 0.4f;
+            var fin = Load<FinisherData>(DataDir + "/Bitirici_KafaKoparma.asset");
+            fin.DisplayName = "Kafa Koparma";
+            fin.Sequence = new[] { QteButton.Light, QteButton.Heavy, QteButton.Heavy };
+            fin.TimePerPrompt = 1.1f; fin.HealthThreshold = 0.3f; fin.BonusKut = 20; fin.HealPlayer = 15f;
+            EditorUtility.SetDirty(fin);
+            d.Finisher = fin;
             EditorUtility.SetDirty(d);
             return d;
         }

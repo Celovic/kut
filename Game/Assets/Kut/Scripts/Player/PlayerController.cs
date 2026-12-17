@@ -1,4 +1,6 @@
+using Kut.AI;
 using Kut.Combat;
+using Kut.Progression;
 using Kut.Input;
 using UnityEngine;
 
@@ -11,7 +13,7 @@ namespace Kut.Player
     [RequireComponent(typeof(CharacterController), typeof(Health))]
     public sealed class PlayerController : MonoBehaviour, IGuard
     {
-        public enum State { Locomotion, Attacking, Dodging, Blocking, Stagger, Dead }
+        public enum State { Locomotion, Attacking, Dodging, Blocking, Finishing, Stagger, Dead }
 
         [Header("Silah")]
         public WeaponData Weapon;
@@ -38,17 +40,28 @@ namespace Kut.Player
         public float BlockArc = 150f;
         public float BlockTurnSpeed = 240f;
 
+        [Header("Yakalama / Bitirici")]
+        public float GrabRange = 2.6f;
+        [Tooltip("Önde yakalama açısı (derece, toplam).")]
+        public float GrabArc = 140f;
+
         [Header("Sendeleme")]
         public float StaggerTime = 0.4f;
 
         public State Current { get; private set; }
         public Vector3 Velocity => _velocity;
         public ComboRunner Combo => _combo;
+        public FinisherRunner Finisher => _finisher;
+        /// <summary>Şu an yakalanabilecek düşman (göstergede "YAKALA" ipucu için); yoksa null.</summary>
+        public EnemyBrain GrabCandidate { get; private set; }
 
         CharacterController _cc;
         Health _health;
         KutInput _input;
         ComboRunner _combo;
+        readonly FinisherRunner _finisher = new();
+        EnemyBrain _grabbed;
+        readonly Collider[] _grabBuf = new Collider[16];
         Hitbox _hitbox;
         Transform _cam;
 
@@ -72,6 +85,7 @@ namespace Kut.Player
             _health.Died += _ => { _combo.Cancel(); Enter(State.Dead); };
             _health.Guard = this;
             _health.Guarded += OnGuarded;
+            _finisher.Finished += OnFinisherEnded;
         }
 
         void Start() { _cam = Camera.main != null ? Camera.main.transform : null; }
@@ -92,11 +106,14 @@ namespace Kut.Player
             _stateTime += dt;
             Hitstop.Tick();
             if (Current == State.Dead) { ApplyGravity(dt); return; }
+            if (Current == State.Finishing) { RunFinisher(); ApplyGravity(dt); return; }
 
             Vector3 wish = CameraRelative(_input.MoveVector);
             if (wish.sqrMagnitude > 0.01f) _lastMoveDir = wish.normalized;
 
             // Girişler
+            GrabCandidate = (Current == State.Locomotion || Current == State.Attacking) ? FindGrabTarget() : null;
+            if (_input.Grab.WasPressedThisFrame() && GrabCandidate != null && (Current == State.Locomotion || _combo.CanDodgeCancel)) { StartFinisher(GrabCandidate); return; }
             if (_input.Dodge.WasPressedThisFrame() && CanDodge()) StartDodge(wish);
             if (_input.Block.IsPressed() && CanBlock()) { _combo.Cancel(); Enter(State.Blocking); }
             if (_input.Light.WasPressedThisFrame()) _combo.Press(AttackInput.Light);
@@ -194,6 +211,74 @@ namespace Kut.Player
         }
 
 
+
+        // ---------- Yakalama / Bitirici ----------
+        EnemyBrain FindGrabTarget()
+        {
+            int n = Physics.OverlapSphereNonAlloc(transform.position + Vector3.up, GrabRange, _grabBuf, HitMask, QueryTriggerInteraction.Ignore);
+            EnemyBrain best = null; float bestD = float.MaxValue;
+            for (int i = 0; i < n; i++)
+            {
+                var e = _grabBuf[i].GetComponentInParent<EnemyBrain>();
+                if (e == null || !e.CanBeFinished) continue;
+                Vector3 to = e.transform.position - transform.position; to.y = 0f;
+                if (Vector3.Angle(transform.forward, to) > GrabArc * 0.5f && to.magnitude > 1.2f) continue;
+                float d = to.sqrMagnitude;
+                if (d < bestD) { bestD = d; best = e; }
+            }
+            return best;
+        }
+
+        void StartFinisher(EnemyBrain e)
+        {
+            _combo.Cancel();
+            _grabbed = e;
+            Vector3 to = e.transform.position - transform.position; to.y = 0f;
+            if (to.sqrMagnitude > 1e-4f) transform.rotation = Quaternion.LookRotation(to);
+            e.BeginGrabbed();
+            e.transform.SetPositionAndRotation(transform.position + transform.forward * 1.1f,
+                                              Quaternion.LookRotation(-transform.forward));
+            _health.Invulnerable = true;                         // bitiriş sırasında dokunulmaz
+            Enter(State.Finishing);
+            Time.timeScale = e.Data.Finisher.TimeScale;
+            _finisher.Begin(e.Data.Finisher);
+        }
+
+        void RunFinisher()
+        {
+            if (_grabbed == null) { _finisher.Abort(); return; }
+            if (_input.Light.WasPressedThisFrame()) _finisher.Press(QteButton.Light);
+            else if (_input.Heavy.WasPressedThisFrame()) _finisher.Press(QteButton.Heavy);
+            else if (_input.Dodge.WasPressedThisFrame()) _finisher.Press(QteButton.Dodge);
+            else if (_input.Jump.WasPressedThisFrame()) _finisher.Press(QteButton.Jump);
+            _finisher.Tick(Time.unscaledDeltaTime);              // QTE süresi gerçek zamanla
+        }
+
+        void OnFinisherEnded(FinisherRunner.Result r)
+        {
+            Time.timeScale = 1f;
+            _health.Invulnerable = false;
+            var e = _grabbed; _grabbed = null;
+            if (e == null) { Enter(State.Locomotion); return; }
+            var d = e.Data.Finisher;
+            if (r == FinisherRunner.Result.Success)
+            {
+                e.Health.TakeDamage(new DamageInfo
+                {
+                    Amount = e.Health.Max * 10f, GoreChance = 1f, Direction = transform.forward,
+                    Point = e.transform.position + Vector3.up * 1.6f, Source = gameObject, SourceTeam = Team.Player
+                });
+                _health.Heal(d.HealPlayer);
+                KutWallet.Add(d.BonusKut);
+                Hitstop.Request(0.15f);
+                Enter(State.Locomotion);
+            }
+            else
+            {
+                e.ReleaseFromGrab();
+                Enter(State.Stagger);                              // düşman silkelenip kurtuldu
+            }
+        }
         // ---------- Blok / Savuşturma ----------
         bool CanBlock() =>
             Current == State.Locomotion || (Current == State.Attacking && _combo.CanDodgeCancel);
