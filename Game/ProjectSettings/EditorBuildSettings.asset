@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Kut/Scenes/CombatTest.unity
+    guid: 94b80b571e72862418c8bdcc2f0c6b55
+  - enabled: 1
     path: Assets/Kut/Scenes/StressTest.unity
     guid: e5d149db055a0674ea20fc544a72fbdd
   m_configObjects:

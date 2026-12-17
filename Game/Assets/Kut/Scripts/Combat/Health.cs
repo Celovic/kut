@@ -15,6 +15,7 @@ namespace Kut.Combat
         public float Current { get; private set; }
         public float Poise { get; private set; }
         public bool Invulnerable { get; set; }
+        public void SetTeam(Team t) => _team = t;
         public Team Team => _team;
         public bool IsDead => Current <= 0f;
 

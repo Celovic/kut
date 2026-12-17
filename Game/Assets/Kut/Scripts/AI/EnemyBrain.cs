@@ -1,12 +1,12 @@
-using Kut.Combat;
+﻿using Kut.Combat;
 using UnityEngine;
 using UnityEngine.AI;
 
 namespace Kut.AI
 {
     /// <summary>
-    /// Düşman davranışı: Boşta → Kovala → (bilet yoksa) Çevrele → Uyarı → Saldırı → Toparlan.
-    /// Darbe sarsılmayı kırarsa Sendele; can bitince Öl. NavMeshAgent varsa yol bulur, yoksa düz yürür.
+    /// DÃ¼ÅŸman davranÄ±ÅŸÄ±: BoÅŸta â†’ Kovala â†’ (bilet yoksa) Ã‡evrele â†’ UyarÄ± â†’ SaldÄ±rÄ± â†’ Toparlan.
+    /// Darbe sarsÄ±lmayÄ± kÄ±rarsa Sendele; can bitince Ã–l. NavMeshAgent varsa yol bulur, yoksa dÃ¼z yÃ¼rÃ¼r.
     /// </summary>
     [RequireComponent(typeof(Health))]
     public sealed class EnemyBrain : MonoBehaviour
@@ -18,7 +18,7 @@ namespace Kut.AI
 
         public State Current { get; private set; }
         public Health Health => _health;
-        /// <summary>Uyarı anında görsel (göz parlaması vb.) için.</summary>
+        /// <summary>UyarÄ± anÄ±nda gÃ¶rsel (gÃ¶z parlamasÄ± vb.) iÃ§in.</summary>
         public event System.Action<EnemyBrain> Telegraphing;
 
         Health _health;
@@ -33,7 +33,7 @@ namespace Kut.AI
         {
             _health = GetComponent<Health>();
             _agent = GetComponent<NavMeshAgent>();
-            if (_agent != null) _agent.updateRotation = false;   // dönüşü biz yönetiriz (hedefe bakma)
+            if (_agent != null) _agent.updateRotation = false;   // dÃ¶nÃ¼ÅŸÃ¼ biz yÃ¶netiriz (hedefe bakma)
             _hitbox = new Hitbox(HitMask);
             if (Data != null)
             {
@@ -72,11 +72,11 @@ namespace Kut.AI
                         _dir.Tickets.TryAcquire(this, Data.TicketCost, now, Data.AttackCooldown))
                     {
                         if (dist <= Data.AttackRange) { BeginTelegraph(); break; }
-                        MoveTo(_dir.Player.position, Data.MoveSpeed);       // bilet var: yaklaş
+                        MoveTo(_dir.Player.position, Data.MoveSpeed);       // bilet var: yaklaÅŸ
                         break;
                     }
                     if (_dir.Tickets.Holds(this)) { MoveTo(_dir.Player.position, Data.MoveSpeed); break; }
-                    // Bilet yok: oyuncunun etrafında kendi yerine git
+                    // Bilet yok: oyuncunun etrafÄ±nda kendi yerine git
                     if (dist > Data.CircleRadius * 1.6f) { Current = State.Chase; MoveTo(_dir.Player.position, Data.MoveSpeed); }
                     else { Current = State.Circle; MoveTo(_dir.CircleSlot(this, Data.CircleRadius), Data.CircleSpeed); }
                     Face(toPlayer, 360f, dt);
@@ -84,7 +84,7 @@ namespace Kut.AI
 
                 case State.Telegraph:
                     Stop();
-                    Face(toPlayer, 540f, dt);                      // uyarı sırasında hedef al
+                    Face(toPlayer, 540f, dt);                      // uyarÄ± sÄ±rasÄ±nda hedef al
                     if (_stateTime >= Data.Telegraph) { Enter(State.Attack); _hitSwingStarted = false; }
                     break;
 
@@ -146,10 +146,20 @@ namespace Kut.AI
             Stop();
             Enter(State.Dead);
             if (_agent != null) _agent.enabled = false;
+            if (_dir == null) _dir = EnemyDirector.Instance;
             _dir?.ReportKill(this, info);
         }
 
         void ReleaseTicket() => _dir?.Tickets.Release(this, Time.time);
+
+        /// <summary>Yeniden doÄŸ (havuzdan tekrar kullanÄ±m / deneme sahnesi).</summary>
+        public void Revive()
+        {
+            _health.ResetFull();
+            if (_agent != null) { _agent.enabled = true; _agent.Warp(transform.position); }
+            _nextAttackAt = Time.time + 1f;
+            Enter(State.Idle);
+        }
 
         void Enter(State s) { Current = s; _stateTime = 0f; }
 

@@ -43,7 +43,7 @@ namespace Kut.EditorTools
             Debug.Log("[KUT] Yuk testi sahnesi olusturuldu: " + ScenePath);
         }
 
-        static Material Mat(string name, Shader shader, Color color, float smooth, bool additive = false)
+        internal static Material Mat(string name, Shader shader, Color color, float smooth, bool additive = false)
         {
             string path = $"{MatDir}/{name}.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);

@@ -5,6 +5,7 @@ using UnityEngine;
 namespace Kut.AI
 {
     /// <summary>Sahnedeki düşmanları koordine eder: oyuncu hedefi, saldırı biletleri, ölüm olayları.</summary>
+    [DefaultExecutionOrder(-100)]   // düşmanlar kaydolmadan önce hazır olsun
     public sealed class EnemyDirector : MonoBehaviour
     {
         public Transform Player;

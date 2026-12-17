@@ -1,0 +1,13 @@
+{
+    "name": "Kut.Tests.PlayMode",
+    "rootNamespace": "Kut.Tests",
+    "references": [ "Kut.Runtime", "UnityEngine.TestRunner", "UnityEditor.TestRunner" ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [ "nunit.framework.dll" ],
+    "autoReferenced": false,
+    "defineConstraints": [ "UNITY_INCLUDE_TESTS" ],
+    "noEngineReferences": false
+}

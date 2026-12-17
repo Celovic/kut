@@ -67,6 +67,14 @@ namespace Kut.Player
 
         void Start() { _cam = Camera.main != null ? Camera.main.transform : null; }
 
+        public void Revive()
+        {
+            _health.ResetFull();
+            _combo.Cancel();
+            _velocity = Vector3.zero;
+            Enter(State.Locomotion);
+        }
+
         void OnDestroy() => _input?.Dispose();
 
         void Update()

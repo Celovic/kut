@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da6ffc07948546e4e8edf691a7bcdb90, type: 3}
+  m_Name: Kormos
+  m_EditorClassIdentifier: Kut.Runtime::Kut.AI.EnemyData
+  DisplayName: "K\xF6rm\xF6s"
+  MaxHealth: 45
+  MaxPoise: 15
+  KutReward: 25
+  MoveSpeed: 3.4
+  CircleSpeed: 1.6
+  CircleRadius: 4
+  AggroRange: 18
+  Attacks:
+  - {fileID: 11400000, guid: 94ccf321b2a6cc943b947030e3634e65, type: 2}
+  AttackRange: 1.8
+  TicketCost: 1
+  AttackCooldown: 1.5
+  Telegraph: 0.4
+  StaggerTime: 0.6
+  SuperArmorWhileAttacking: 0
