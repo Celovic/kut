@@ -25,3 +25,5 @@ sysinfo.txt
 Keystore/
 *.keystore
 *.jks
+
+Game/.utmp/
