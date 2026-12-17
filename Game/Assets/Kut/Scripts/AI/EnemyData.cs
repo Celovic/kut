@@ -37,6 +37,23 @@ namespace Kut.AI
         [Tooltip("Sendelemeye dirençli mi (zırhlı / boss).")]
         public bool SuperArmorWhileAttacking;
 
+        [Header("Kalkan (önden blok)")]
+        public bool ShieldFront;
+        [Tooltip("Kalkanın koruduğu ön açı (derece, toplam).")]
+        public float ShieldArc = 120f;
+        [Tooltip("Bu sarsma gücü ve üstündeki vuruş kalkanı kırar (ağır saldırı).")]
+        public float ShieldBreakPoise = 20f;
+
+        [Header("Uzaktan saldırı")]
+        public bool Ranged;
+        [Tooltip("Okçunun durmak istediği mesafe.")]
+        public float PreferredRange = 9f;
+        public float ProjectileSpeed = 16f;
+
+        [Header("Görünüm")]
+        [Tooltip("Yer tutucu boyut çarpanı (dev düşmanlar).")]
+        public float Scale = 1f;
+
         [Header("Bitirici")]
         [Tooltip("Boşsa bu düşman yakalanamaz (ör. boss ayrı sahneyle biter).")]
         public FinisherData Finisher;
