@@ -38,7 +38,7 @@ namespace Kut.Test
             for (int i = 0; i < _decals.Length; i++)
             {
                 var d = GameObject.CreatePrimitive(PrimitiveType.Quad).transform;
-                Destroy(d.GetComponent<Collider>());
+                Kill(d.GetComponent<Collider>());
                 d.GetComponent<Renderer>().sharedMaterial = BloodDecal;
                 d.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 d.rotation = Quaternion.Euler(90, 0, 0);
@@ -102,7 +102,7 @@ namespace Kut.Test
             for (int s = -1; s <= 1; s += 2)        // iki hilal kılıç
             {
                 var blade = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Destroy(blade.GetComponent<Collider>());
+                Kill(blade.GetComponent<Collider>());
                 blade.transform.SetParent(_hero, false);
                 blade.transform.localPosition = new Vector3(s * 1.6f, 1.2f, 0);
                 blade.transform.localScale = new Vector3(1.2f, 0.06f, 0.25f);
@@ -184,10 +184,22 @@ namespace Kut.Test
             return rb;
         }
 
+        static void Kill(Object o) { if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
+
         // ---------- Döngü ----------
-        void Update()
+        /// <summary>Elle saat: klip kaydında oyun döngüsü olmadan kare kare ilerletmek için.</summary>
+        public bool ManualClock;
+        float _time;
+        ParticleSystem[] _allPs;
+
+        void Update() { if (!ManualClock) Step(Time.deltaTime); }
+
+        public void ManualStart() => Start();
+
+        public void Step(float dt)
         {
-            float t = Time.time, dt = Time.deltaTime;
+            _time += dt;
+            float t = _time;
             _hero.Rotate(0, 540 * dt, 0);
 
             for (int i = 0; i < _enemies.Count; i++) _enemies[i].Tick(t, dt);
@@ -197,7 +209,14 @@ namespace Kut.Test
             {
                 _killTimer = 0.6f;
                 var e = _enemies[Random.Range(0, _enemies.Count)];
-                e.Hit(_hero.position);
+                e.Hit(_hero.position, t);
+            }
+
+            if (ManualClock)
+            {
+                Physics.Simulate(dt);
+                _allPs ??= FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None);
+                foreach (var ps in _allPs) ps.Simulate(dt, true, false, false);
             }
 
             for (int i = 0; i < _fires.Length; i++)
@@ -237,7 +256,7 @@ namespace Kut.Test
             Transform Part(PrimitiveType type, Vector3 pos, Vector3 scale, Material m)
             {
                 var go = GameObject.CreatePrimitive(type);
-                Object.Destroy(go.GetComponent<Collider>());
+                Kill(go.GetComponent<Collider>());
                 go.transform.SetParent(_root, false);
                 go.transform.localPosition = pos; go.transform.localScale = scale;
                 go.GetComponent<Renderer>().sharedMaterial = m;
@@ -266,19 +285,19 @@ namespace Kut.Test
                 _limbs[4].localRotation = Quaternion.Euler(swing, 0, 0);
             }
 
-            public void Hit(Vector3 from)
+            public void Hit(Vector3 from, float now)
             {
                 if (_deadUntil > 0f) return;
                 int idx = Random.Range(0, _limbs.Length);
                 if (!_limbs[idx].gameObject.activeSelf) idx = 0;
-                if (!_limbs[idx].gameObject.activeSelf) { Die(); return; }
+                if (!_limbs[idx].gameObject.activeSelf) { Die(now); return; }
                 var dir = (_root.position - from); dir.y = 0; dir.Normalize();
                 _a.SpawnGore(_limbs[idx], dir);
                 _limbs[idx].gameObject.SetActive(false);
-                if (idx == 0 || ++_lost >= 2) Die();
+                if (idx == 0 || ++_lost >= 2) Die(now);
             }
 
-            void Die() => _deadUntil = Time.time + 2.5f;
+            void Die(float now) => _deadUntil = now + 2.5f;
 
             void Revive()
             {
